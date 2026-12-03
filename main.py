@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
-"""기록 CSV 를 읽어 분류별로 묶어 보는 프로그램.
+"""배달 주문 CSV 를 읽어 음식 종류별로 분석하는 프로그램.
 
 실행
-    python3 main.py
+    python main.py
 
-주의
-    이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
-    13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
+음식 종류 찾기
+    python main.py --find 치킨
 """
+import argparse
 import csv
 
 import config
@@ -100,7 +100,26 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: 분석할 행이 없습니다")
 
 
-def main():
+def 찾기(남김, 검색어):
+    """음식 종류에 검색어가 포함된 주문을 돌려준다."""
+    검색어 = 검색어.strip().casefold()
+    if not 검색어:
+        raise ValueError("검색어는 비어 있을 수 없습니다.")
+    return [주문 for 주문 in 남김 if 검색어 in 주문[1].casefold()]
+
+
+def main(인수=None):
+    파서 = argparse.ArgumentParser(description="배달 주문 CSV 분석")
+    파서.add_argument(
+        "--find",
+        metavar="KEYWORD",
+        dest="검색어",
+        help="음식 종류에서 검색어를 찾습니다 (부분 일치)",
+    )
+    명령 = 파서.parse_args(인수)
+    if 명령.검색어 is not None and not 명령.검색어.strip():
+        파서.error("--find 뒤에 비어 있지 않은 검색어를 입력하세요")
+
     설정 = config.설정()
     print("=== %s 분석 ===" % 설정["이름"])
 
@@ -113,7 +132,21 @@ def main():
         sum(버림.values()),
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
 
-    분석하고_출력하기(남김, 설정)
+    if 명령.검색어 is None:
+        분석하고_출력하기(남김, 설정)
+        return
+
+    결과 = 찾기(남김, 명령.검색어)
+    print()
+    print("[검색 결과: %s]" % 명령.검색어)
+    if not 결과:
+        print("검색된 주문이 없습니다")
+        return
+
+    for 날짜, 분류, 값 in 결과:
+        print("  %s  %-12s %10s %s" % (날짜, 분류, format(값, ","), 설정["단위"]))
+    print("검색된 주문 수: %d건" % len(결과))
+    print("검색 합계: %s %s" % (format(sum(값 for _, _, 값 in 결과), ","), 설정["단위"]))
 
 
 if __name__ == "__main__":
